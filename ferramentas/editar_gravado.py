@@ -5,6 +5,7 @@ Uso: python3 editar_gravado.py entrada.(mp4|mov) saida.mp4 [--sem-final]
 - deixa vertical 1080x1920 (sem esticar: preenche com fundo desfocado do próprio vídeo se não for 9:16);
 - áudio: limpa ruído leve, nivela o volume (-14 LUFS, padrão das redes);
 - logo discreta no canto superior;
+- legenda na tela palavra a palavra (Whisper; precisa de huggingface.co e *.hf.co liberados), e salva a transcrição em <saida>_transcricao.txt;
 - acrescenta 3 s de encerramento no estilo Ouro ("Comente TESTE"), se video3.py estiver na mesma pasta;
 - qualidade alta: H.264 CRF 18, mesma resolução vertical 1080x1920, 30 fps, áudio AAC 192k.
 """
@@ -47,6 +48,77 @@ def limites_fala(p, total):
     return ini, fim
 
 
+def _t(x):
+    h = int(x // 3600); m = int(x % 3600 // 60); s = x % 60
+    return f"{h}:{m:02d}:{s:05.2f}"
+
+
+def legendas(video, tmp, modelo="medium", trocas=None):
+    """Transcreve a fala (Whisper) e gera legenda ASS palavra a palavra. Devolve (caminho_ass, texto)."""
+    try:
+        from faster_whisper import WhisperModel
+    except Exception as e:
+        print("sem legenda (faster-whisper ausente):", e); return None, ""
+    wav = os.path.join(tmp, "voz.wav")
+    sh(["ffmpeg", "-y", "-loglevel", "error", "-i", video, "-vn", "-ac", "1", "-ar", "16000", wav])
+    m = WhisperModel(modelo, device="cpu", compute_type="int8")
+    import wave as _wave, numpy as _np
+    with _wave.open(wav) as w:
+        audio = _np.frombuffer(w.readframes(w.getnframes()), dtype=_np.int16).astype(_np.float32) / 32768.0
+    segs, _ = m.transcribe(audio, language="pt", word_timestamps=True, vad_filter=True,
+                           initial_prompt="Lauro Henrique, Instituto da Paz, terapia de casal, avaliação gratuita, Método CSH, MAP.")
+    palavras = []
+    texto = []
+    for sg in segs:
+        texto.append(sg.text.strip())
+        for w in (sg.words or []):
+            t = w.word.strip()
+            if t:
+                for errado, certo in (trocas or {}).items():
+                    if t.lower().strip(".,?!") == errado.lower():
+                        t = t.lower().replace(errado.lower(), certo)
+                palavras.append((w.start, w.end, t))
+    if not palavras:
+        return None, ""
+    # blocos de até 3 palavras (quebra em pontuação ou pausa)
+    blocos, cur = [], []
+    for i, (a, b, t) in enumerate(palavras):
+        cur.append((a, b, t))
+        prox = palavras[i + 1][0] if i + 1 < len(palavras) else None
+        if len(cur) >= 3 or t[-1] in ".?!," or (prox is not None and prox - b > 0.45):
+            blocos.append(cur); cur = []
+    if cur:
+        blocos.append(cur)
+    cab = """[Script Info]
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 1920
+WrapStyle: 0
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: L,Montserrat,84,&H00FFFFFF,&H00FFFFFF,&H00141414,&H96000000,-1,0,0,0,100,100,0,0,1,7,3,2,80,80,560,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+"""
+    ev = []
+    for bl in blocos:
+        for j, (a, b, t) in enumerate(bl):
+            fim = bl[j + 1][0] if j + 1 < len(bl) else b + 0.12
+            partes = []
+            for k, (_, _, tt) in enumerate(bl):
+                tt = tt.replace("{", "").replace("}", "").upper()
+                partes.append("{\\c&H37C4F2&\\fscx108\\fscy108}" + tt + "{\\c&HFFFFFF&\\fscx100\\fscy100}" if k == j else tt)
+            ev.append([a, fim, ' '.join(partes)])
+    for i in range(len(ev) - 1):
+        ev[i][1] = min(ev[i][1], ev[i + 1][0])
+    linhas = [f"Dialogue: 0,{_t(a)},{_t(b)},L,,0,0,0,,{tx}" for a, b, tx in ev if b > a]
+    ass = os.path.join(tmp, "leg.ass")
+    open(ass, "w").write(cab + "\n".join(linhas) + "\n")
+    return ass, " ".join(texto)
+
+
 def encerramento(tmp):
     try:
         sys.path.insert(0, AQUI)
@@ -61,7 +133,7 @@ def encerramento(tmp):
         return None
 
 
-def editar(entrada, saida, com_final=True):
+def editar(entrada, saida, com_final=True, com_legenda=True, trocas=None):
     tmp = tempfile.mkdtemp()
     total = dur(entrada)
     ini, fim = limites_fala(entrada, total)
@@ -83,6 +155,15 @@ def editar(entrada, saida, com_final=True):
         af = ["-map", f"{2 if os.path.exists(LOGO) else 1}:a:0"]
     sh(["ffmpeg", "-y", "-loglevel", "error", *inputs, "-filter_complex", vf, "-map", "[v]", *af,
         "-r", "30", "-c:v", "libx264", "-preset", "slow", "-crf", "18", "-c:a", "aac", "-b:a", "192k", "-ac", "2", corpo])
+    texto = ""
+    if com_legenda:
+        ass, texto = legendas(corpo, tmp, trocas=trocas)
+        if ass:
+            leg = os.path.join(tmp, "corpo_leg.mp4")
+            sh(["ffmpeg", "-y", "-loglevel", "error", "-i", corpo, "-vf",
+                f"ass={ass}:fontsdir=/usr/share/fonts/truetype/google-fonts/ofl/montserrat", "-c:v", "libx264",
+                "-preset", "slow", "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "copy", leg])
+            corpo = leg
     partes = [corpo]
     fimv = encerramento(tmp) if com_final else None
     if fimv:
@@ -103,10 +184,17 @@ def editar(entrada, saida, com_final=True):
             "-c:v", "libx264", "-preset", "slow", "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k",
             "-movflags", "+faststart", saida])
     info = {"entrada_s": round(total, 1), "cortado_de": round(ini, 2), "ate": round(fim, 2), "saida_s": round(dur(saida), 1),
-            "mb": round(os.path.getsize(saida) / 1e6, 1)}
+            "mb": round(os.path.getsize(saida) / 1e6, 1), "transcricao": texto}
+    open(os.path.splitext(saida)[0] + "_transcricao.txt", "w").write(texto)
     print(json.dumps(info))
     return info
 
 
 if __name__ == "__main__":
-    editar(sys.argv[1], sys.argv[2], "--sem-final" not in sys.argv)
+    trocas = {}
+    for a in sys.argv:
+        if a.startswith("--trocar="):  # ex.: --trocar="cadem=querem;tratue=gratuito"
+            for par in a.split("=", 1)[1].split(";"):
+                if "=" in par:
+                    k, v = par.split("=", 1); trocas[k.strip()] = v.strip()
+    editar(sys.argv[1], sys.argv[2], "--sem-final" not in sys.argv, "--sem-legenda" not in sys.argv, trocas)
