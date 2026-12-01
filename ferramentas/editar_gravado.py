@@ -75,9 +75,27 @@ def legendas(video, tmp, modelo="medium", trocas=None):
             t = w.word.strip()
             if t:
                 for errado, certo in (trocas or {}).items():
-                    if t.lower().strip(".,?!") == errado.lower():
+                    if " " not in errado and t.lower().strip(".,?!") == errado.lower():
                         t = t.lower().replace(errado.lower(), certo)
                 palavras.append((w.start, w.end, t))
+    for errado, certo in (trocas or {}).items():
+        alvo = errado.lower().split()
+        if len(alvo) < 2:
+            continue
+        i = 0
+        while i <= len(palavras) - len(alvo):
+            janela = [palavras[i + k][2].lower().strip(".,?!") for k in range(len(alvo))]
+            if janela == alvo:
+                pont = palavras[i + len(alvo) - 1][2][-1] if palavras[i + len(alvo) - 1][2][-1] in ".,?!" else ""
+                novas = certo.split()
+                a0, b1 = palavras[i][0], palavras[i + len(alvo) - 1][1]
+                passo = (b1 - a0) / len(novas)
+                sub = [(a0 + k * passo, a0 + (k + 1) * passo, w) for k, w in enumerate(novas)]
+                sub[-1] = (sub[-1][0], sub[-1][1], sub[-1][2] + pont)
+                palavras[i:i + len(alvo)] = sub
+                i += len(novas)
+            else:
+                i += 1
     if not palavras:
         return None, ""
     # blocos de até 3 palavras (quebra em pontuação ou pausa)
@@ -119,12 +137,12 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     return ass, " ".join(texto)
 
 
-def encerramento(tmp):
+def encerramento(tmp, titulo="Quer entender o que acontece na sua relação?", botao="Comente TESTE"):
     try:
         sys.path.insert(0, AQUI)
         from video3 import make_video3
         out = os.path.join(tmp, "fim.mp4")
-        make_video3([{"d": 3.0, "cta": True, "texto": "Quer entender o que acontece na sua relação?",
+        make_video3([{"d": 3.0, "cta": True, "texto": titulo, "botao": botao,
                       "sub": "Link no perfil @institutodapaz"}], out, "ouro", logo_path=LOGO,
                     audio_wav=os.path.join(tmp, "nao_existe.wav"))
         return out
@@ -133,7 +151,7 @@ def encerramento(tmp):
         return None
 
 
-def editar(entrada, saida, com_final=True, com_legenda=True, trocas=None):
+def editar(entrada, saida, com_final=True, com_legenda=True, trocas=None, final=None):
     tmp = tempfile.mkdtemp()
     total = dur(entrada)
     ini, fim = limites_fala(entrada, total)
@@ -165,7 +183,7 @@ def editar(entrada, saida, com_final=True, com_legenda=True, trocas=None):
                 "-preset", "slow", "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "copy", leg])
             corpo = leg
     partes = [corpo]
-    fimv = encerramento(tmp) if com_final else None
+    fimv = encerramento(tmp, **(final or {})) if com_final else None
     if fimv:
         fim2 = os.path.join(tmp, "fim2.mp4")
         sh(["ffmpeg", "-y", "-loglevel", "error", "-i", fimv, "-f", "lavfi", "-t", "3", "-i", "anullsrc=r=48000:cl=stereo",
@@ -197,4 +215,8 @@ if __name__ == "__main__":
             for par in a.split("=", 1)[1].split(";"):
                 if "=" in par:
                     k, v = par.split("=", 1); trocas[k.strip()] = v.strip()
-    editar(sys.argv[1], sys.argv[2], "--sem-final" not in sys.argv, "--sem-legenda" not in sys.argv, trocas)
+    final = {}
+    for a in sys.argv:
+        if a.startswith("--botao="): final["botao"] = a.split("=", 1)[1]
+        if a.startswith("--titulo-final="): final["titulo"] = a.split("=", 1)[1]
+    editar(sys.argv[1], sys.argv[2], "--sem-final" not in sys.argv, "--sem-legenda" not in sys.argv, trocas, final)

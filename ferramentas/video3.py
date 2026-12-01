@@ -50,7 +50,7 @@ body{background:#090806;font-family:'Montserrat',sans-serif;color:#fff}
 <div id="prog"></div>
 <div id="marca"><img src="__LOGO__"><div>Lauro Henrique<small>Instituto da Paz</small></div></div>
 <div id="box"><div id="label"></div><div id="texto"></div><div id="sub"></div></div>
-<div id="cta"><img src="__LOGO__"><h2 id="ctah"></h2><div class="btn">Comente TESTE</div><p id="ctap"></p></div>
+<div id="cta"><img src="__LOGO__"><h2 id="ctah"></h2><div class="btn" id="ctab">Comente TESTE</div><p id="ctap"></p></div>
 <canvas id="grain" width="540" height="960" style="opacity:.09;mix-blend-mode:overlay"></canvas>
 <script>__JS__
 function fundo(t,u){const g=document.getElementById('bg').getContext('2d');g.fillStyle='#090806';g.fillRect(0,0,740,1160);
@@ -62,7 +62,7 @@ function fundo(t,u){const g=document.getElementById('bg').getContext('2d');g.fil
 function cena(c,i){
  document.getElementById('label').innerHTML=c.label?'<i></i><span>'+c.label+'</span><i></i>':'';
  const box=document.getElementById('box'),cta=document.getElementById('cta');
- if(c.cta){box.style.display='none';cta.style.display='flex';document.getElementById('ctah').innerHTML=limpa(c.texto);document.getElementById('ctap').textContent=c.sub||'Link no perfil @institutodapaz';return}
+ if(c.cta){box.style.display='none';cta.style.display='flex';document.getElementById('ctah').innerHTML=limpa(c.texto);document.getElementById('ctap').textContent=c.sub||'Link no perfil @institutodapaz';document.getElementById('ctab').textContent=c.botao||'Comente TESTE';return}
  box.style.display='flex';cta.style.display='none';
  document.getElementById('texto').innerHTML=palavras(c.texto,'hl');
   document.getElementById('sub').textContent=c.sub||'';
@@ -103,7 +103,7 @@ body{background:#F2EADC;font-family:'Lora',serif;color:#221B12}
 <div id="marca">Instituto da Paz<small>Lauro Henrique</small></div>
 <div id="box"><div id="label"></div><div id="texto"></div><div id="sub"></div></div>
 <div id="rod"><img src="__LOGO__"></div>
-<div id="cta"><img src="__LOGO__"><h2 id="ctah"></h2><div class="btn">Comente TESTE</div><p id="ctap"></p></div>
+<div id="cta"><img src="__LOGO__"><h2 id="ctah"></h2><div class="btn" id="ctab">Comente TESTE</div><p id="ctap"></p></div>
 <canvas id="grain" width="540" height="960" style="opacity:.10;mix-blend-mode:multiply"></canvas>
 <script>__JS__
 function fundo(t,u){grain(t)}
@@ -112,7 +112,7 @@ function cena(c,i){
  document.getElementById('label').textContent=c.label||'';
  const box=document.getElementById('box'),cta=document.getElementById('cta');
  document.getElementById('rod').style.display=c.cta?'none':'block';
- if(c.cta){box.style.display='none';cta.style.display='flex';document.getElementById('ctah').innerHTML=limpa(c.texto);document.getElementById('ctap').textContent=c.sub||'Link no perfil @institutodapaz';return}
+ if(c.cta){box.style.display='none';cta.style.display='flex';document.getElementById('ctah').innerHTML=limpa(c.texto);document.getElementById('ctap').textContent=c.sub||'Link no perfil @institutodapaz';document.getElementById('ctab').textContent=c.botao||'Comente TESTE';return}
  box.style.display='flex';cta.style.display='none';
  document.getElementById('texto').innerHTML=palavras(c.texto,'hl');
   document.getElementById('sub').textContent=c.sub||'';
@@ -173,7 +173,7 @@ body{background:#EFEAE2;font-family:'Montserrat',sans-serif;color:#111B21}
 <div id="barra"><div id="campo" class="vazio">Mensagem</div><div id="env">&#10148;</div></div>
 <div id="gancho"></div>
 <div id="lauro"><div class="q"><img src="__LOGO__">Lauro Henrique · Instituto da Paz</div><div class="t" id="lt"></div></div>
-<div id="cta"><img src="__LOGO__"><h2 id="ctah"></h2><div class="btn">Comente TESTE</div><p id="ctap"></p></div>
+<div id="cta"><img src="__LOGO__"><h2 id="ctah"></h2><div class="btn" id="ctab">Comente TESTE</div><p id="ctap"></p></div>
 <canvas id="grain" width="540" height="960" style="opacity:.04;mix-blend-mode:multiply"></canvas>
 <script>__JS__
 const HORA=['21:47','21:47','21:48','21:48','21:49','21:49','21:50','21:51','21:51','21:52'];
@@ -182,7 +182,7 @@ function bolha(c,k){const q=c.quem==='ele'?'ele':'ela';return '<div class="b '+q
 function cena(c,i){
  const cta=document.getElementById('cta'),la=document.getElementById('lauro');
  document.getElementById('gancho').innerHTML=i<2?(C[0].label||''):'';
- if(c.cta){cta.style.display='flex';document.getElementById('ctah').innerHTML=limpa(c.texto);document.getElementById('ctap').textContent=c.sub||'Link no perfil @institutodapaz';return}
+ if(c.cta){cta.style.display='flex';document.getElementById('ctah').innerHTML=limpa(c.texto);document.getElementById('ctap').textContent=c.sub||'Link no perfil @institutodapaz';document.getElementById('ctab').textContent=c.botao||'Comente TESTE';return}
  cta.style.display='none';
  const msgs=C.slice(0,i+1).map((x,k)=>[x,k]).filter(([x])=>!x.cta&&x.quem!=='lauro');
  if(c.quem==='lauro'){la.style.display='block';document.getElementById('lt').innerHTML=c.texto;}else la.style.display='none';
